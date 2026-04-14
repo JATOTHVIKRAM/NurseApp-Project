@@ -1,0 +1,793 @@
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import 'patient_list_screen.dart';
+import '../providers/patient_provider.dart';
+import '../models/patient.dart';
+import '../models/visit.dart';
+
+class PatientRegistrationScreen extends StatefulWidget {
+  const PatientRegistrationScreen({super.key});
+
+  @override
+  State<PatientRegistrationScreen> createState() => _PatientRegistrationScreenState();
+}
+
+class _PatientRegistrationScreenState extends State<PatientRegistrationScreen> {
+  final _scrollController = ScrollController();
+  final _formKey = GlobalKey<FormState>();
+  final _nameController = TextEditingController();
+  final _phoneController = TextEditingController();
+  final _ageController = TextEditingController();
+  final _weightController = TextEditingController();
+  final _bloodPressureController = TextEditingController();
+  final _temperatureController = TextEditingController();
+  final _pulseRateController = TextEditingController();
+  final _respiratoryRateController = TextEditingController();
+  final _diagnosisController = TextEditingController();
+  String _selectedGender = 'Male';
+  bool _isLoading = false;
+  bool _isEmergency = false;
+
+  void _onPhoneNumberChanged(BuildContext context, String phoneNumber) {
+    if (phoneNumber.length >= 10) {
+      final provider = context.read<PatientProvider>();
+      setState(() => _isLoading = true);
+      final existingPatients = provider.getPatientsByPhone(phoneNumber);
+      if (existingPatients.isNotEmpty && mounted) {
+        final existingPatient = existingPatients.first;
+        setState(() {
+          _nameController.text = existingPatient.name;
+          _selectedGender = existingPatient.gender;
+          _ageController.text = existingPatient.age.toString();
+        });
+      }
+      if (mounted) {
+        setState(() => _isLoading = false);
+      }
+    }
+  }
+
+  Widget _buildInputField({
+    required TextEditingController controller,
+    required String label,
+    required IconData icon,
+    TextInputType? keyboardType,
+    int? maxLines = 1,
+    String? Function(String?)? validator,
+    void Function(String)? onChanged,
+  }) {
+    return TextFormField(
+      controller: controller,
+      keyboardType: keyboardType,
+      maxLines: maxLines,
+      onChanged: onChanged,
+      style: const TextStyle(fontSize: 16),
+      decoration: InputDecoration(
+        labelText: label,
+        labelStyle: TextStyle(fontSize: 14, color: Colors.grey.shade700),
+        prefixIcon: Container(
+          margin: const EdgeInsets.only(left: 8, right: 8),
+          padding: const EdgeInsets.all(8),
+          decoration: BoxDecoration(
+            color: Colors.blue.shade50,
+            borderRadius: BorderRadius.circular(8),
+          ),
+          child: Icon(icon, size: 20, color: Colors.blue.shade700),
+        ),
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: BorderSide(color: Colors.grey.shade300),
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: BorderSide(color: Colors.grey.shade300),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: BorderSide(color: Colors.blue.shade400),
+        ),
+        errorBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: BorderSide(color: Colors.red.shade300),
+        ),
+        filled: true,
+        fillColor: Colors.white,
+      ),
+      validator: validator,
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: Row(
+          children: [
+            Container(
+              padding: const EdgeInsets.all(8),
+              decoration: BoxDecoration(
+                color: Colors.white24,
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: const Icon(Icons.person_add_outlined),
+            ),
+            const SizedBox(width: 12),
+            const Text('Patient Registration'),
+          ],
+        ),
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.list),
+            tooltip: 'View Patient List',
+            onPressed: () => Navigator.push(
+              context,
+              MaterialPageRoute(builder: (context) => const PatientListScreen()),
+            ),
+          ),
+        ],
+      ),
+      body: Container(
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [
+              Colors.blue.shade50,
+              Colors.white,
+            ],
+          ),
+        ),
+        child: SingleChildScrollView(
+          controller: _scrollController,
+          child: Padding(
+            padding: const EdgeInsets.all(16.0),
+            child: Form(
+              key: _formKey,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Card(
+                    elevation: 4,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(16),
+                    ),
+                    child: Padding(
+                      padding: const EdgeInsets.all(20),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Row(
+                                children: [
+                                  Container(
+                                    padding: const EdgeInsets.all(8),
+                                    decoration: BoxDecoration(
+                                      color: Colors.blue.shade50,
+                                      borderRadius: BorderRadius.circular(8),
+                                    ),
+                                    child: Icon(Icons.person_outline,
+                                        size: 20, color: Colors.blue.shade700),
+                                  ),
+                                  const SizedBox(width: 12),
+                                  const Text(
+                                    'Patient Information',
+                                    style: TextStyle(
+                                      fontSize: 18,
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 12, vertical: 4),
+                                decoration: BoxDecoration(
+                                  color: _isEmergency
+                                      ? Colors.red.shade50
+                                      : Colors.grey.shade100,
+                                  borderRadius: BorderRadius.circular(20),
+                                ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Icon(
+                                      Icons.emergency_outlined,
+                                      size: 18,
+                                      color: _isEmergency
+                                          ? Colors.red.shade700
+                                          : Colors.grey.shade600,
+                                    ),
+                                    const SizedBox(width: 4),
+                                    Text(
+                                      'Emergency',
+                                      style: TextStyle(
+                                        fontSize: 14,
+                                        color: _isEmergency
+                                            ? Colors.red.shade700
+                                            : Colors.grey.shade600,
+                                      ),
+                                    ),
+                                    const SizedBox(width: 4),
+                                    Switch(
+                                      value: _isEmergency,
+                                      activeColor: Colors.red.shade700,
+                                      onChanged: (value) {
+                                        setState(() {
+                                          _isEmergency = value;
+                                        });
+                                      },
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 24),
+                          _buildInputField(
+                            controller: _nameController,
+                            label: 'Patient Name',
+                            icon: Icons.person_outline,
+                            validator: (value) =>
+                                value?.isEmpty ?? true ? 'Required' : null,
+                          ),
+                          const SizedBox(height: 16),
+                          _buildInputField(
+                            controller: _phoneController,
+                            label: 'Phone Number',
+                            icon: Icons.phone_outlined,
+                            keyboardType: TextInputType.phone,
+                            validator: (value) =>
+                                value?.isEmpty ?? true ? 'Required' : null,
+                            onChanged: (value) => _onPhoneNumberChanged(context, value),
+                          ),
+                          const SizedBox(height: 16),
+                          Row(
+                            children: [
+                              Expanded(
+                                child: DropdownButtonFormField<String>(
+                                  value: _selectedGender,
+                                  decoration: InputDecoration(
+                                    labelText: 'Gender',
+                                    labelStyle: TextStyle(fontSize: 14, color: Colors.grey.shade700),
+                                    prefixIcon: Container(
+                                      margin: const EdgeInsets.only(left: 8, right: 8),
+                                      padding: const EdgeInsets.all(8),
+                                      decoration: BoxDecoration(
+                                        color: Colors.blue.shade50,
+                                        borderRadius: BorderRadius.circular(8),
+                                      ),
+                                      child: Icon(Icons.people_outline,
+                                          size: 20, color: Colors.blue.shade700),
+                                    ),
+                                    border: OutlineInputBorder(
+                                      borderRadius: BorderRadius.circular(12),
+                                      borderSide: BorderSide(color: Colors.grey.shade300),
+                                    ),
+                                    enabledBorder: OutlineInputBorder(
+                                      borderRadius: BorderRadius.circular(12),
+                                      borderSide: BorderSide(color: Colors.grey.shade300),
+                                    ),
+                                    focusedBorder: OutlineInputBorder(
+                                      borderRadius: BorderRadius.circular(12),
+                                      borderSide: BorderSide(color: Colors.blue.shade400),
+                                    ),
+                                    filled: true,
+                                    fillColor: Colors.white,
+                                  ),
+                                  items: ['Male', 'Female', 'Other']
+                                      .map((gender) => DropdownMenuItem(
+                                            value: gender,
+                                            child: Text(gender),
+                                          ))
+                                      .toList(),
+                                  onChanged: (value) {
+                                    setState(() {
+                                      _selectedGender = value!;
+                                    });
+                                  },
+                                ),
+                              ),
+                              const SizedBox(width: 16),
+                              Expanded(
+                                child: _buildInputField(
+                                  controller: _ageController,
+                                  label: 'Age',
+                                  icon: Icons.calendar_today_outlined,
+                                  keyboardType: TextInputType.number,
+                                  validator: (value) =>
+                                      value?.isEmpty ?? true ? 'Required' : null,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 24),
+                  Card(
+                    elevation: 4,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(16),
+                    ),
+                    child: Padding(
+                      padding: const EdgeInsets.all(20),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              Container(
+                                padding: const EdgeInsets.all(8),
+                                decoration: BoxDecoration(
+                                  color: Colors.blue.shade50,
+                                  borderRadius: BorderRadius.circular(8),
+                                ),
+                                child: Icon(Icons.medical_services_outlined,
+                                    size: 20, color: Colors.blue.shade700),
+                              ),
+                              const SizedBox(width: 12),
+                              const Text(
+                                'Medical Information',
+                                style: TextStyle(
+                                  fontSize: 18,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 24),
+                          _buildInputField(
+                            controller: _weightController,
+                            label: 'Weight (kg)',
+                            icon: Icons.monitor_weight_outlined,
+                            keyboardType: TextInputType.number,
+                            validator: (value) =>
+                                value?.isEmpty ?? true ? 'Required' : null,
+                          ),
+                          const SizedBox(height: 16),
+                          _buildInputField(
+                            controller: _bloodPressureController,
+                            label: 'Blood Pressure',
+                            icon: Icons.favorite_outline,
+                            validator: (value) =>
+                                value?.isEmpty ?? true ? 'Required' : null,
+                          ),
+                          const SizedBox(height: 16),
+                          _buildInputField(
+                            controller: _temperatureController,
+                            label: 'Temperature (°C)',
+                            icon: Icons.thermostat_outlined,
+                            keyboardType: TextInputType.number,
+                            validator: (value) =>
+                                value?.isEmpty ?? true ? 'Required' : null,
+                          ),
+                          const SizedBox(height: 16),
+                          _buildInputField(
+                            controller: _pulseRateController,
+                            label: 'Pulse Rate',
+                            icon: Icons.timeline_outlined,
+                            keyboardType: TextInputType.number,
+                            validator: (value) =>
+                                value?.isEmpty ?? true ? 'Required' : null,
+                          ),
+                          const SizedBox(height: 16),
+                          _buildInputField(
+                            controller: _respiratoryRateController,
+                            label: 'Respiratory Rate',
+                            icon: Icons.air_outlined,
+                            keyboardType: TextInputType.number,
+                            validator: (value) =>
+                                value?.isEmpty ?? true ? 'Required' : null,
+                          ),
+                          const SizedBox(height: 16),
+                          _buildInputField(
+                            controller: _diagnosisController,
+                            label: 'Diagnosis',
+                            icon: Icons.medical_services_outlined,
+                            maxLines: 3,
+                            validator: (value) =>
+                                value?.isEmpty ?? true ? 'Required' : null,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 32),
+                  SizedBox(
+                    height: 50,
+                    child: ElevatedButton(
+                      onPressed: _isLoading ? null : () => _submitForm(),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: Colors.blue.shade700,
+                        foregroundColor: Colors.white,
+                        elevation: 2,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                      ),
+                      child: _isLoading
+                          ? const SizedBox(
+                              height: 24,
+                              width: 24,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
+                              ),
+                            )
+                          : const Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                Icon(Icons.save),
+                                SizedBox(width: 8),
+                                Text(
+                                  'Register Patient',
+                                  style: TextStyle(
+                                    fontSize: 16,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
+                              ],
+                            ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: Row(
+          children: [
+            Container(
+              padding: const EdgeInsets.all(8),
+              decoration: BoxDecoration(
+                color: Colors.white24,
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: const Icon(Icons.person_add_outlined),
+            ),
+            const SizedBox(width: 12),
+            const Text('Patient Registration'),
+          ],
+        ),
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.list),
+            tooltip: 'View Patient List',
+            onPressed: () => Navigator.push(
+              context,
+              MaterialPageRoute(builder: (context) => const PatientListScreen()),
+            ),
+          ),
+        ],
+      ),
+      body: Container(
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [
+              Colors.blue.shade50,
+              Colors.white,
+            ],
+          ),
+        ),
+        child: SingleChildScrollView(
+          controller: _scrollController,
+          child: Padding(
+            padding: const EdgeInsets.all(16.0),
+            child: Form(
+              key: _formKey,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Card(
+                    elevation: 4,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(16),
+                    ),
+                    child: Padding(
+                      padding: const EdgeInsets.all(20),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Row(
+                                children: [
+                                  Container(
+                                    padding: const EdgeInsets.all(8),
+                                    decoration: BoxDecoration(
+                                      color: Colors.blue.shade50,
+                                      borderRadius: BorderRadius.circular(8),
+                                    ),
+                                    child: Icon(Icons.person_outline, color: Colors.blue.shade700),
+                                  ),
+                                  const SizedBox(width: 12),
+                                  const Text(
+                                    'Patient Information',
+                                    style: TextStyle(
+                                      fontSize: 18,
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              Row(
+                                children: [
+                              const Text(
+                                'Emergency',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  color: Colors.red,
+                                ),
+                              ),
+                              Switch(
+                                value: _isEmergency,
+                                onChanged: (value) {
+                                  setState(() {
+                                    _isEmergency = value;
+                                  });
+                                },
+                                activeColor: Colors.red,
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 4),
+                      _buildInputField(
+                        controller: _nameController,
+                        label: 'Patient Name',
+                        icon: Icons.person_outline,
+                        validator: (value) => value?.isEmpty ?? true ? 'Required' : null,
+                      ),
+                      const SizedBox(height: 4),
+                      _buildInputField(
+                        controller: _phoneController,
+                        label: 'Phone Number',
+                        icon: Icons.phone_outlined,
+                        keyboardType: TextInputType.phone,
+                        onChanged: (value) => _onPhoneNumberChanged(context, value),
+                        validator: (value) => value?.isEmpty ?? true ? 'Required' : null,
+                      ),
+                      const SizedBox(height: 4),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: DropdownButtonFormField<String>(
+                              value: _selectedGender,
+                              decoration: InputDecoration(
+                                labelText: 'Gender',
+                                labelStyle: const TextStyle(fontSize: 12),
+                                prefixIcon: const Icon(Icons.people_outline, size: 18),
+                                border: OutlineInputBorder(
+                                  borderRadius: BorderRadius.circular(4),
+                                ),
+                                contentPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                                isDense: true,
+                              ),
+                              items: ['Male', 'Female', 'Other']
+                                  .map((gender) => DropdownMenuItem(
+                                        value: gender,
+                                        child: Text(gender, style: const TextStyle(fontSize: 14)),
+                                      ))
+                                  .toList(),
+                              onChanged: (value) => setState(() => _selectedGender = value!),
+                            ),
+                          ),
+                          const SizedBox(width: 4),
+                          Expanded(
+                            child: _buildInputField(
+                              controller: _ageController,
+                              label: 'Age',
+                              icon: Icons.calendar_today_outlined,
+                              keyboardType: TextInputType.number,
+                              validator: (value) => value?.isEmpty ?? true ? 'Required' : null,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(height: 4),
+              Card(
+                margin: EdgeInsets.zero,
+                child: Padding(
+                  padding: const EdgeInsets.all(8),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        'Medical Information',
+                        style: TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      _buildInputField(
+                        controller: _weightController,
+                        label: 'Weight (kg)',
+                        icon: Icons.monitor_weight_outlined,
+                        keyboardType: TextInputType.number,
+                        validator: (value) => value?.isEmpty ?? true ? 'Required' : null,
+                      ),
+                      const SizedBox(height: 4),
+                      _buildInputField(
+                        controller: _bloodPressureController,
+                        label: 'Blood Pressure',
+                        icon: Icons.favorite_outline,
+                        validator: (value) => value?.isEmpty ?? true ? 'Required' : null,
+                      ),
+                      const SizedBox(height: 4),
+                      _buildInputField(
+                        controller: _temperatureController,
+                        label: 'Temperature (°C)',
+                        icon: Icons.thermostat_outlined,
+                        keyboardType: TextInputType.number,
+                        validator: (value) => value?.isEmpty ?? true ? 'Required' : null,
+                      ),
+                      const SizedBox(height: 4),
+                      _buildInputField(
+                        controller: _pulseRateController,
+                        label: 'Pulse Rate',
+                        icon: Icons.timeline_outlined,
+                        keyboardType: TextInputType.number,
+                        validator: (value) => value?.isEmpty ?? true ? 'Required' : null,
+                      ),
+                      const SizedBox(height: 4),
+                      _buildInputField(
+                        controller: _respiratoryRateController,
+                        label: 'Respiratory Rate',
+                        icon: Icons.air_outlined,
+                        keyboardType: TextInputType.number,
+                        validator: (value) => value?.isEmpty ?? true ? 'Required' : null,
+                      ),
+                      const SizedBox(height: 4),
+                      _buildInputField(
+                        controller: _diagnosisController,
+                        label: 'Diagnosis',
+                        icon: Icons.medical_services_outlined,
+                        maxLines: 2,
+                        validator: (value) => value?.isEmpty ?? true ? 'Required' : null,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(height: 32),
+              SizedBox(
+                height: 50,
+                child: ElevatedButton(
+                  onPressed: _isLoading ? null : () => _submitForm(),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: Colors.blue.shade700,
+                    foregroundColor: Colors.white,
+                    elevation: 2,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                  ),
+                  child: _isLoading
+                      ? const SizedBox(
+                          height: 24,
+                          width: 24,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
+                          ),
+                        )
+                      : const Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Icon(Icons.save),
+                            SizedBox(width: 8),
+                            Text(
+                              'Register Patient',
+                              style: TextStyle(
+                                fontSize: 16,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                          ],
+                        ),
+                ),
+              ),
+                ],
+          ),
+        ),
+      ),
+        ),
+    )
+    );
+  }
+
+  Future<void> _submitForm() async {
+    if (_formKey.currentState!.validate()) {
+      setState(() => _isLoading = true);
+      try {
+        final visit = Visit(
+          date: DateTime.now(),
+          bloodPressure: _bloodPressureController.text,
+          temperature: double.parse(_temperatureController.text),
+          pulseRate: int.parse(_pulseRateController.text),
+          respiratoryRate: int.parse(_respiratoryRateController.text),
+          weight: double.parse(_weightController.text),
+          diagnosis: _diagnosisController.text,
+          prescription: '',
+        );
+
+        final patient = Patient(
+          id: '', // Empty ID - will be generated by provider
+          name: _nameController.text,
+          phone: _phoneController.text,
+          gender: _selectedGender,
+          age: int.parse(_ageController.text),
+          visits: [visit],
+          isEmergency: _isEmergency,
+        );
+
+        await context.read<PatientProvider>().addPatient(patient);
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Patient registered successfully')),
+          );
+
+          // Clear form
+          _nameController.clear();
+          _phoneController.clear();
+          _ageController.clear();
+          _weightController.clear();
+          _bloodPressureController.clear();
+          _temperatureController.clear();
+          _pulseRateController.clear();
+          _respiratoryRateController.clear();
+          _diagnosisController.clear();
+          setState(() {
+            _selectedGender = 'Male';
+            _isEmergency = false;
+          });
+        }
+      } catch (e) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('Error registering patient: $e')),
+          );
+        }
+      } finally {
+        if (mounted) {
+          setState(() => _isLoading = false);
+        }
+      }
+    }
+  }
+
+  @override
+  void dispose() {
+    _scrollController.dispose();
+    _nameController.dispose();
+    _phoneController.dispose();
+    _ageController.dispose();
+    _weightController.dispose();
+    _bloodPressureController.dispose();
+    _temperatureController.dispose();
+    _pulseRateController.dispose();
+    _respiratoryRateController.dispose();
+    _diagnosisController.dispose();
+    super.dispose();
+  }
+}
